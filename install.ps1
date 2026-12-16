@@ -4,6 +4,10 @@ $InstallDir = Join-Path $HOME '.niangao\bin'
 $Arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'amd64' }
 $Asset = "niangao-windows-$Arch.exe"
 $BaseUrl = "https://github.com/$Repo/releases/latest/download"
+try {
+    $Latest = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$Repo/releases/latest"
+    if ($Latest.tag_name) { $BaseUrl = "https://github.com/$Repo/releases/download/$($Latest.tag_name)" }
+} catch {}
 $RawUrl = "https://raw.githubusercontent.com/$Repo/main"
 
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null

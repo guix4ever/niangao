@@ -30,7 +30,12 @@ if [[ -z "${BIN}" || ! -x "${BIN}" ]]; then
   fi
 
   ASSET="niangao-darwin-${ARCH}.tar.gz"
-  BASE_URL="https://github.com/${REPO}/releases/latest/download"
+  TAG="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" 2>/dev/null | grep -m1 '"tag_name"' | sed -E 's/.*"tag_name":[[:space:]]*"([^"]+)".*/\1/' || true)"
+  if [[ -n "${TAG}" ]]; then
+    BASE_URL="https://github.com/${REPO}/releases/download/${TAG}"
+  else
+    BASE_URL="https://github.com/${REPO}/releases/latest/download"
+  fi
   TMP_DIR="$(mktemp -d)"
   trap 'rm -rf "${TMP_DIR}"' EXIT
 

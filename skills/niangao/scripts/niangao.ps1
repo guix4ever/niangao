@@ -22,6 +22,10 @@ if (-not $Bin -or -not (Test-Path $Bin)) {
     $Arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'amd64' }
     $Asset = "niangao-windows-$Arch.exe"
     $BaseUrl = "https://github.com/$Repo/releases/latest/download"
+    try {
+        $Latest = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$Repo/releases/latest"
+        if ($Latest.tag_name) { $BaseUrl = "https://github.com/$Repo/releases/download/$($Latest.tag_name)" }
+    } catch {}
     New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
     $TmpExe = Join-Path $env:TEMP "niangao-dl-$PID.exe"
     $TmpSums = Join-Path $env:TEMP "niangao-sums-$PID.txt"
