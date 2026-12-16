@@ -1,0 +1,18 @@
+# Compiled binaries and release artifacts
+bin/
+dist/
+*.exe
+*.tar.gz
+*.zip
+SHA256SUMS.txt
+
+# Swift & Go build caches
+driver-swift/.build/
+driver-swift/.swiftpm/
+logs/
+*.log
+*.sock
+
+# macOS / Windows OS metadata
+.DS_Store
+Thumbs.db

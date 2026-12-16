@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - name: Build Swift native macOS driver
+        run: |
+          cd driver-swift
+          swift build -c release
+          mkdir -p ../bin/NiangaoDriver.app/Contents/MacOS
+          cp Info.plist ../bin/NiangaoDriver.app/Contents/Info.plist
+          cp .build/release/niangao-driver ../bin/niangao-driver
+          cp .build/release/niangao-driver ../bin/NiangaoDriver.app/Contents/MacOS/niangao-driver
+          codesign --force --deep --sign - --identifier com.guix4ever.niangao.driver ../bin/NiangaoDriver.app
+      - name: Build Go binaries (macOS + Windows cross-compile check)
+        run: |
+          go build -o bin/niangao ./cmd/niangao
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o bin/niangao-windows-amd64.exe ./cmd/niangao
+          CGO_ENABLED=0 GOOS=windows GOARCH=arm64 go build -o bin/niangao-windows-arm64.exe ./cmd/niangao
+      - name: Run Go race test suite
+        run: go test -race -count=1 ./...
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - name: Build standalone Windows executable
+        run: |
+          $env:CGO_ENABLED = "0"
+          go build -o niangao.exe ./cmd/niangao
+      - name: Run Windows unit tests
+        run: go test -count=1 ./internal/imggrid ./internal/safety ./internal/provider ./internal/windriver

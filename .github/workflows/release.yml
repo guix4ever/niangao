@@ -1,0 +1,51 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - name: Build macOS & Windows release artifacts
+        run: |
+          mkdir -p dist/darwin-arm64/NiangaoDriver.app/Contents/MacOS
+          (cd driver-swift && swift build -c release)
+          cp driver-swift/Info.plist dist/darwin-arm64/NiangaoDriver.app/Contents/Info.plist
+          cp driver-swift/.build/release/niangao-driver dist/darwin-arm64/NiangaoDriver.app/Contents/MacOS/niangao-driver
+          codesign --force --deep --sign - --identifier com.guix4ever.niangao.driver dist/darwin-arm64/NiangaoDriver.app
+
+          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -ldflags="-s -w" -o dist/darwin-arm64/niangao ./cmd/niangao
+          tar -czf dist/niangao-darwin-arm64.tar.gz -C dist/darwin-arm64 niangao NiangaoDriver.app
+
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" -o dist/niangao-windows-amd64.exe ./cmd/niangao
+          CGO_ENABLED=0 GOOS=windows GOARCH=arm64 go build -ldflags="-s -w" -o dist/niangao-windows-arm64.exe ./cmd/niangao
+
+          (cd dist && shasum -a 256 niangao-darwin-arm64.tar.gz niangao-windows-amd64.exe niangao-windows-arm64.exe > SHA256SUMS.txt)
+      - name: Upload GitHub Release Assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" --clobber \
+              dist/niangao-darwin-arm64.tar.gz \
+              dist/niangao-windows-amd64.exe \
+              dist/niangao-windows-arm64.exe \
+              dist/SHA256SUMS.txt
+          else
+            gh release create "${GITHUB_REF_NAME}" \
+              dist/niangao-darwin-arm64.tar.gz \
+              dist/niangao-windows-amd64.exe \
+              dist/niangao-windows-arm64.exe \
+              dist/SHA256SUMS.txt \
+              --generate-notes
+          fi
