@@ -25,7 +25,7 @@ jobs:
           codesign --force --deep --sign - --identifier com.guix4ever.niangao.driver dist/darwin-arm64/NiangaoDriver.app
 
           CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -ldflags="-s -w" -o dist/darwin-arm64/niangao ./cmd/niangao
-          tar -czf dist/niangao-darwin-arm64.tar.gz -C dist/darwin-arm64 niangao NiangaoDriver.app
+          COPYFILE_DISABLE=1 tar --numeric-owner -czf dist/niangao-darwin-arm64.tar.gz -C dist/darwin-arm64 niangao NiangaoDriver.app
 
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" -o dist/niangao-windows-amd64.exe ./cmd/niangao
           CGO_ENABLED=0 GOOS=windows GOARCH=arm64 go build -ldflags="-s -w" -o dist/niangao-windows-arm64.exe ./cmd/niangao
