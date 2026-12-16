@@ -16,7 +16,6 @@ Niangao packages a lightweight native execution harness (**Swift `ScreenCaptureK
   1. **`element_id` Silent Background Click**: Actuates controls in the background (`AXPress` on macOS, `BM_CLICK` / `PostMessage` on Windows) with **0px physical mouse movement** and without stealing focus.
   2. **`target_text` 1px Built-in Offline OS OCR**: Pass `"target_text": "文件传输助手"` or `"target_text": "发送"` — built-in OS offline OCR (`Apple Vision` on macOS, `Windows.Media.Ocr` on Windows, **0MB model download**) locates the exact 1px center automatically.
   3. **Calibrated Multi-Coordinate Space**: Overlays a `[0..1000]` coordinate ruler grid and accepts `"norm1000"`, `"pixel"` (raw screenshot pixels), or `"logical"` screen points, with automatic `Per-Monitor DPI V2` scaling on Windows.
-- **Single-App Privacy Blackout (`privacy_app`)**: Redacts every pixel outside the chosen target application's windows to solid dark slate (`#0B0D12`) before any frame leaves your machine.
 - **Capture-Excluded Visual Guide (`niangao_annotate`)**: Draws transparent highlight boxes, arrows, and a 2-second auto-hiding virtual AI cursor (`NSWindow.sharingType = .none` on macOS; `WDA_EXCLUDEFROMCAPTURE` on Windows) to guide users on screen without clicking or feedback loops.
 - **Microsecond Safety Gate & Physical Preemption**: `<1µs` Tier-1 safety probe + on-screen confirmation for high-impact actions; touching the physical mouse or double-pressing `Esc` preempts within `<1ms` and automatically releases all held modifier keys.
 
@@ -49,7 +48,7 @@ npx skills add guix4ever/niangao
 ### 1. Doubao Desktop (豆包桌面端 — macOS & Windows)
 Run the one-line installer above (which automatically installs into Doubao's `.user_skills/niangao`), or tell Doubao / import `skills/niangao` from `https://github.com/guix4ever/niangao`. Then ask in Agent Mode:
 - `“用年糕(niangao)在我屏幕上画个高亮框指一下位置”`
-- `“用 niangao 开启微信单窗口隐私涂黑，点文件传输助手发一句测试”`
+- `“用 niangao 点开微信文件传输助手发一句测试”`
 
 ### 2. Standard `stdio` MCP (Claude Desktop / Cursor / Trae / Antigravity)
 
@@ -96,7 +95,7 @@ niangao mcp --http 127.0.0.1:8920 --http-token YOUR_LOCAL_TOKEN
 
 | Tool | Description |
 |---|---|
-| `niangao_list_windows` | List visible windows and toggle `privacy_app` / `privacy_window_id` single-app black-out privacy mask. |
+| `niangao_list_windows` | List visible application windows (`window_id`, `pid`, `app_name`, `title`, `frame`) and optionally target background control indexing. |
 | `niangao_observe` | Capture `[0..1000]` ruler-calibrated screenshot + `#1..#N` interactive controls + optional `find_text` 1px native OCR matches. |
 | `niangao_act` | Execute 1 guarded action (`click`, `double_click`, `right_click`, `move`, `drag`, `type`, `key`, `scroll`) via `element_id`, `target_text`, or `norm1000`/`pixel` coords. |
 | `niangao_batch` | Run `2..8` predictable steps locally in `<60ms` with per-step `expect_text` verification (`~20ms`, 0 tokens). |

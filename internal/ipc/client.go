@@ -188,15 +188,6 @@ func (c *Client) readLoop(helloReady chan struct{}) {
 			}
 
 		case "action_result", "pong":
-			if ev.PrivacyScope != "" {
-				c.helloMu.Lock()
-				if ev.PrivacyScope == "none" {
-					c.hello.PrivacyScope = ""
-				} else {
-					c.hello.PrivacyScope = ev.PrivacyScope
-				}
-				c.helloMu.Unlock()
-			}
 			if ev.ReqID != "" {
 				c.pendingMu.Lock()
 				ch, ok := c.pending[ev.ReqID]

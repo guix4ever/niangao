@@ -99,9 +99,6 @@ final class DriverDaemon {
                 self?.udsServer?.broadcast(ev)
             }
         )
-        self.screenCapturer.logicalScreenSizeProvider = { [weak self] in
-            self?.logicalScreenSize() ?? CGSize(width: 1440, height: 900)
-        }
         self.screenCapturer.virtualCursorNorm1000Provider = { [weak self] in
             guard let self = self else { return nil }
             let vc = self.overlay.latestCursorSnapshot()
@@ -186,23 +183,12 @@ final class DriverDaemon {
         return NSScreen.main?.frame.size ?? CGSize(width: 1440, height: 900)
     }
 
-    private func currentPrivacyScopeLabel() -> String {
-        if let wid = screenCapturer.privacyWindowId, wid > 0 {
-            return "window:\(wid)"
-        }
-        if let app = screenCapturer.privacyApp, !app.isEmpty {
-            return "app:\(app)"
-        }
-        return "none"
-    }
-
     private func sendHello(to fd: Int32) {
         let sz = logicalScreenSize()
         let scale = syntheticFrames ? 2.0 : Double(NSScreen.main?.backingScaleFactor ?? 2.0)
         var ev = DriverEvent(type: "hello")
         ev.platform = "darwin"
         ev.ocrBackend = "apple_vision"
-        ev.privacyScope = currentPrivacyScopeLabel()
         ev.screenWidth = Int(sz.width)
         ev.screenHeight = Int(sz.height)
         ev.scaleFactor = scale
@@ -235,31 +221,21 @@ final class DriverDaemon {
                 if cfg.showLauncher == true {
                     floatingPanel.showLauncher()
                 }
-                if cfg.clearPrivacy == true {
-                    elementIndexer.targetAppFilter = nil
-                } else if let pa = cfg.privacyApp {
-                    elementIndexer.targetAppFilter = pa.isEmpty ? nil : pa
+                if let ta = cfg.targetApp {
+                    elementIndexer.targetAppFilter = ta.isEmpty ? nil : ta
                 }
                 screenCapturer.updateConfig(cfg)
             }
-            var ev = DriverEvent(type: "action_result")
-            ev.reqId = cmd.reqId
-            ev.ok = true
-            ev.privacyScope = currentPrivacyScopeLabel()
-            udsServer.broadcast(ev)
+            ack(reqId: cmd.reqId, ok: true, error: nil, latencyMs: 0)
 
         case "list_windows":
             let t0 = ProcessInfo.processInfo.systemUptime
-            let wins = WindowScannerAndPrivacy.listVisibleWindows(
-                syntheticMode: syntheticFrames,
-                logicalScreenSize: logicalScreenSize()
-            )
+            let wins = WindowScanner.listVisibleWindows(syntheticMode: syntheticFrames)
             let elapsedMs = (ProcessInfo.processInfo.systemUptime - t0) * 1000.0
             var ev = DriverEvent(type: "action_result")
             ev.reqId = cmd.reqId
             ev.ok = true
             ev.latencyMs = (elapsedMs * 100).rounded() / 100
-            ev.privacyScope = currentPrivacyScopeLabel()
             ev.windows = wins
             udsServer.broadcast(ev)
 

@@ -185,9 +185,7 @@ public struct DriverConfigSpec: Codable {
     public let dryRun: Bool?
     public let showLauncher: Bool?
     public let drawGrid: Bool?
-    public let privacyApp: String?
-    public let privacyWindowId: UInt32?
-    public let clearPrivacy: Bool?
+    public let targetApp: String?
     public let forceSecureInputForTest: Bool?
 
     enum CodingKeys: String, CodingKey {
@@ -200,9 +198,7 @@ public struct DriverConfigSpec: Codable {
         case dryRun = "dry_run"
         case showLauncher = "show_launcher"
         case drawGrid = "draw_grid"
-        case privacyApp = "privacy_app"
-        case privacyWindowId = "privacy_window_id"
-        case clearPrivacy = "clear_privacy"
+        case targetApp = "target_app"
         case forceSecureInputForTest = "force_secure_input_for_test"
     }
 }
@@ -263,7 +259,6 @@ public struct DriverEvent: Codable {
     // hello fields
     public var platform: String? = nil
     public var ocrBackend: String? = nil
-    public var privacyScope: String? = nil
     public var screenWidth: Int? = nil
     public var screenHeight: Int? = nil
     public var scaleFactor: Double? = nil
@@ -310,7 +305,6 @@ public struct DriverEvent: Codable {
     enum CodingKeys: String, CodingKey {
         case type, platform, permissions, seq, reason, text, approved, ok, error, windows
         case ocrBackend = "ocr_backend"
-        case privacyScope = "privacy_scope"
         case reqId = "req_id"
         case timestampMs = "timestamp_ms"
         case screenWidth = "screen_width"

@@ -25,14 +25,13 @@ import (
 )
 
 const universalMCPInstructions = `Niangao Universal Desktop GUI Harness (macOS + Windows, Zero-API-Key):
-1. Privacy & Target Scoping: Call niangao_list_windows first when targeting a specific app; pass privacy_app (e.g. "WeChat" or "Chrome") to black out all other windows and index background controls.
-2. Observe Once: Call niangao_observe to get interactive UI elements (#1..#N), a calibrated [0..1000] ruler-grid screenshot, and optional exact 1px native OCR matches (find_text).
-3. Act with Zero Coordinate Guessing (Priority Order):
+1. Observe First: Call niangao_observe to get interactive UI elements (#1..#N), a calibrated [0..1000] ruler-grid screenshot, and optional exact 1px native OCR matches (find_text). Use niangao_list_windows when you need running window titles or geometry.
+2. Act with Zero Coordinate Guessing (Priority Order):
    - Tier 1: Pass element_id (#N from niangao_observe) for 100% exact, zero-mouse-flicker silent background actuation.
    - Tier 2: For custom-drawn/Qt/Canvas UIs with empty accessibility trees (e.g. WeChat, CapCut), pass target_text (e.g. "文件传输助手", "发送") — native OS offline OCR locates the exact 1px center automatically!
    - Tier 3: Fallback to (x, y) using coord_space="norm1000" ([0..1000] ruler grid, default) or coord_space="pixel" (raw screenshot pixels).
-4. Batch Combos & Local Verification: Group predictable sequences (click -> type -> key "return") into niangao_batch with expect_text on navigation clicks so mismatches abort locally in ~20ms before typing.
-5. Guide Mode: When asked "how do I...?" without acting, use niangao_annotate to draw window-following boxes/arrows on screen.`
+3. Batch Combos & Local Verification: Group predictable sequences (click -> type -> key "return") into niangao_batch with expect_text on navigation clicks so mismatches abort locally in ~20ms before typing.
+4. Guide Mode: When asked "how do I...?" without acting, use niangao_annotate to draw window-following boxes/arrows on screen.`
 
 type jsonRPCRequest struct {
 	JSONRPC string          `json:"jsonrpc"`
@@ -467,19 +466,14 @@ func (s *mcpServer) callTool(name string, rawArgs json.RawMessage) ([]map[string
 				ocrName = "apple_vision"
 			}
 		}
-		scope := hello.PrivacyScope
-		if scope == "" {
-			scope = "none"
-		}
 		info := map[string]any{
-			"platform":             plat,
-			"arch":                 runtime.GOARCH,
-			"screen_width_pt":      sw,
-			"screen_height_pt":     sh,
-			"dpi_scale_factor":     scale,
-			"permissions":          perms,
-			"native_ocr_backend":   ocrName,
-			"active_privacy_scope": scope,
+			"platform":           plat,
+			"arch":               runtime.GOARCH,
+			"screen_width_pt":    sw,
+			"screen_height_pt":   sh,
+			"dpi_scale_factor":   scale,
+			"permissions":        perms,
+			"native_ocr_backend": ocrName,
 			"safety_gate_stats": map[string]any{
 				"total_evaluations": sStats.TotalEvaluations,
 				"tier1_p99_us":      sStats.Tier1P99Us,
@@ -491,31 +485,22 @@ func (s *mcpServer) callTool(name string, rawArgs json.RawMessage) ([]map[string
 
 	case "niangao_list_windows":
 		var args struct {
-			PrivacyApp      *string `json:"privacy_app"`
-			PrivacyWindowID *uint32 `json:"privacy_window_id"`
-			ClearPrivacy    *bool   `json:"clear_privacy"`
+			TargetApp *string `json:"target_app"`
 		}
 		if len(rawArgs) > 0 {
 			_ = json.Unmarshal(rawArgs, &args)
 		}
-		if args.PrivacyApp != nil || args.PrivacyWindowID != nil || (args.ClearPrivacy != nil && *args.ClearPrivacy) {
+		if args.TargetApp != nil {
 			_ = client.Configure(ctx, protocol.DriverConfigSpec{
-				PrivacyApp:      args.PrivacyApp,
-				PrivacyWindowID: args.PrivacyWindowID,
-				ClearPrivacy:    args.ClearPrivacy,
+				TargetApp: args.TargetApp,
 			})
 		}
 		wins, err := client.ListWindows(ctx)
 		if err != nil {
 			return textContent("list_windows failed: " + err.Error()), true
 		}
-		hello := client.HelloSnapshot()
-		scope := hello.PrivacyScope
-		if scope == "" {
-			scope = "none"
-		}
-		out := fmt.Sprintf("Platform: %s | Display: %dx%d (scale=%.2fx) | PrivacyMask: %s\n\n%s",
-			runtime.GOOS, sw, sh, scale, scope, protocol.FormatWindowsForPrompt(wins))
+		out := fmt.Sprintf("Platform: %s | Display: %dx%d (scale=%.2fx)\n\n%s",
+			runtime.GOOS, sw, sh, scale, protocol.FormatWindowsForPrompt(wins))
 		return textContent(out), false
 
 	case "niangao_stop":
@@ -529,8 +514,7 @@ func (s *mcpServer) callTool(name string, rawArgs json.RawMessage) ([]map[string
 			IncludeScreenshot *bool   `json:"include_screenshot"`
 			DrawGrid          *bool   `json:"draw_grid"`
 			FindText          string  `json:"find_text"`
-			PrivacyApp        *string `json:"privacy_app"`
-			ClearPrivacy      *bool   `json:"clear_privacy"`
+			TargetApp         *string `json:"target_app"`
 			ScreenshotOutFile string  `json:"screenshot_out_file"`
 		}
 		if len(rawArgs) > 0 {
@@ -539,20 +523,14 @@ func (s *mcpServer) callTool(name string, rawArgs json.RawMessage) ([]map[string
 		wantImg := args.IncludeScreenshot == nil || *args.IncludeScreenshot
 		drawGrid := args.DrawGrid == nil || *args.DrawGrid
 		_ = client.Configure(ctx, protocol.DriverConfigSpec{
-			DrawGrid:     &drawGrid,
-			PrivacyApp:   args.PrivacyApp,
-			ClearPrivacy: args.ClearPrivacy,
+			DrawGrid:  &drawGrid,
+			TargetApp: args.TargetApp,
 		})
 
 		elems, _ := client.ListElements(ctx)
-		hello := client.HelloSnapshot()
-		scope := hello.PrivacyScope
-		if scope == "" {
-			scope = "none"
-		}
 		var summary strings.Builder
-		fmt.Fprintf(&summary, "Platform: %s | Display: %dx%d (scale=%.2fx, grid=%v, privacy=%s)\n",
-			runtime.GOOS, sw, sh, scale, drawGrid, scope)
+		fmt.Fprintf(&summary, "Platform: %s | Display: %dx%d (scale=%.2fx, grid=%v)\n",
+			runtime.GOOS, sw, sh, scale, drawGrid)
 		if perms != nil {
 			fmt.Fprintf(&summary, "Permissions: screen_recording=%v accessibility=%v\n", perms.ScreenRecording, perms.Accessibility)
 		}
@@ -837,13 +815,11 @@ func mcpToolSchemas() []map[string]any {
 	return []map[string]any{
 		{
 			"name":        "niangao_list_windows",
-			"description": "List visible application windows across macOS/Windows and optionally enable Single-App/Window Privacy Masking (blacks out all other windows before capture and enables background control indexing).",
+			"description": "List visible application windows across macOS/Windows and optionally focus background control indexing on target_app.",
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"privacy_app":       map[string]any{"type": "string", "description": "Optional app name or bundle/exe substring (e.g. 'WeChat', 'Safari', 'Doubao') to isolate: redacts all other windows to black."},
-					"privacy_window_id": map[string]any{"type": "integer", "description": "Optional exact window_id to isolate."},
-					"clear_privacy":     map[string]any{"type": "boolean", "description": "Set true to disable privacy masking and return to full-screen capture."},
+					"target_app": map[string]any{"type": "string", "description": "Optional app name or bundle/exe substring (e.g. 'WeChat', 'Safari') to index controls for background actuation."},
 				},
 			},
 		},
@@ -856,8 +832,7 @@ func mcpToolSchemas() []map[string]any {
 					"include_screenshot":  map[string]any{"type": "boolean", "description": "Default true."},
 					"draw_grid":           map[string]any{"type": "boolean", "description": "Overlay [0..1000] coordinate ruler grid + cursor crosshair on image (default true)."},
 					"find_text":           map[string]any{"type": "string", "description": "Optional substring to locate to 1px precision via built-in OS offline OCR (Apple Vision / Windows.Media.Ocr)."},
-					"privacy_app":         map[string]any{"type": "string", "description": "Optional app name to isolate with black-out privacy mask during observation."},
-					"clear_privacy":       map[string]any{"type": "boolean", "description": "Clear active privacy mask."},
+					"target_app":          map[string]any{"type": "string", "description": "Optional app name to index UI elements from even when in background."},
 					"screenshot_out_file": map[string]any{"type": "string", "description": "Optional path to save JPEG instead of inline image block."},
 				},
 			},
@@ -957,7 +932,7 @@ func mcpToolSchemas() []map[string]any {
 		},
 		{
 			"name":        "niangao_doctor",
-			"description": "Cross-platform diagnostics: reports OS, DPI scaling, Screen Recording & Accessibility permissions, native offline OCR backend, active privacy mask, and safety gate latency.",
+			"description": "Cross-platform diagnostics: reports OS, DPI scaling, Screen Recording & Accessibility permissions, native offline OCR backend, and safety gate latency.",
 			"inputSchema": map[string]any{
 				"type":       "object",
 				"properties": map[string]any{},

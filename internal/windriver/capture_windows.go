@@ -379,31 +379,6 @@ func queryProcessExeBase(pid uint32) string {
 	return filepath.Base(full)
 }
 
-func matchingAllowedWindowRects(privacyApp string, privacyWinID uint32, synthetic bool) ([]protocol.LogicalRect, bool) {
-	appNeedle := strings.ToLower(strings.TrimSpace(privacyApp))
-	if appNeedle == "" && privacyWinID == 0 {
-		return nil, false
-	}
-	wins := listVisibleWindowsWin32(synthetic)
-	var rects []protocol.LogicalRect
-	for _, w := range wins {
-		matched := false
-		if privacyWinID > 0 && w.WindowID == privacyWinID {
-			matched = true
-		} else if appNeedle != "" {
-			if strings.Contains(strings.ToLower(w.AppName), appNeedle) ||
-				strings.Contains(strings.ToLower(w.BundleOrExe), appNeedle) ||
-				strings.Contains(strings.ToLower(w.Title), appNeedle) {
-				matched = true
-			}
-		}
-		if matched {
-			rects = append(rects, w.Frame)
-		}
-	}
-	return rects, true
-}
-
 func minInt(a, b int) int {
 	if a < b {
 		return a

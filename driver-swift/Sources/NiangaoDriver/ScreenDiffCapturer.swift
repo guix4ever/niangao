@@ -115,9 +115,6 @@ final class ScreenDiffCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
     private var maxDimension: Int = 1440
     private var heartbeatSec: TimeInterval = 3.0
     var drawCalibrationGrid: Bool = false
-    var privacyApp: String?
-    var privacyWindowId: UInt32?
-    var logicalScreenSizeProvider: (() -> CGSize)?
     var virtualCursorNorm1000Provider: (() -> CGPoint?)?
 
     private var seq: UInt64 = 0
@@ -143,17 +140,6 @@ final class ScreenDiffCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     func updateConfig(_ cfg: DriverConfigSpec) {
-        if cfg.clearPrivacy == true {
-            self.privacyApp = nil
-            self.privacyWindowId = nil
-        } else {
-            if let pa = cfg.privacyApp {
-                self.privacyApp = pa.isEmpty ? nil : pa
-            }
-            if let pw = cfg.privacyWindowId {
-                self.privacyWindowId = (pw == 0) ? nil : pw
-            }
-        }
         captureQueue.async {
             let oldFps = self.fps
             if let v = cfg.fps, v >= 1 && v <= 30 { self.fps = v }
@@ -232,27 +218,8 @@ final class ScreenDiffCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
 
         let cropCIRect = CGRect(x: pxX, y: ciBottomY, width: pxW, height: pxH)
         let ciImg = CIImage(cvPixelBuffer: pixelBuffer).cropped(to: cropCIRect)
-        guard var cgImg = ciContext.createCGImage(ciImg, from: ciImg.extent) else {
-            return nil
-        }
-        if let allowed = WindowScannerAndPrivacy.matchingAllowedRects(
-            privacyApp: privacyApp,
-            privacyWindowId: privacyWindowId,
-            syntheticMode: syntheticMode,
-            logicalScreenSize: logicalScreenSize
-        ) {
-            let shiftedAllowed = allowed.map { r in
-                CGRect(x: r.origin.x - leftPt, y: r.origin.y - topPt, width: r.size.width, height: r.size.height)
-            }
-            if let masked = WindowScannerAndPrivacy.applyPrivacyMask(
-                to: cgImg,
-                logicalScreenSize: CGSize(width: reqW, height: reqH),
-                allowedLogicalRects: shiftedAllowed
-            ) {
-                cgImg = masked
-            }
-        }
-        guard let jpegData = Self.encodeCGImageToJPEG(cgImage: cgImg, quality: 0.88) else {
+        guard let cgImg = ciContext.createCGImage(ciImg, from: ciImg.extent),
+              let jpegData = Self.encodeCGImageToJPEG(cgImage: cgImg, quality: 0.88) else {
             return nil
         }
 
@@ -373,21 +340,8 @@ final class ScreenDiffCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
         if scale < 0.999 {
             ciImage = ciImage.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         }
-        guard var cgImage = ciContext.createCGImage(ciImage, from: ciImage.extent) else {
+        guard let cgImage = ciContext.createCGImage(ciImage, from: ciImage.extent) else {
             return nil
-        }
-        let logicalSz = logicalScreenSizeProvider?() ?? CGSize(width: 1440, height: 900)
-        if let allowed = WindowScannerAndPrivacy.matchingAllowedRects(
-            privacyApp: privacyApp,
-            privacyWindowId: privacyWindowId,
-            syntheticMode: syntheticMode,
-            logicalScreenSize: logicalSz
-        ), let masked = WindowScannerAndPrivacy.applyPrivacyMask(
-            to: cgImage,
-            logicalScreenSize: logicalSz,
-            allowedLogicalRects: allowed
-        ) {
-            cgImage = masked
         }
         if drawCalibrationGrid {
             let curNorm = virtualCursorNorm1000Provider?()
@@ -418,21 +372,7 @@ final class ScreenDiffCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
         }
         guard let pixelBuffer = pb else { return nil }
         let ci = CIImage(cvPixelBuffer: pixelBuffer)
-        guard var cgImg = ciContext.createCGImage(ci, from: ci.extent) else { return nil }
-        let logicalSz = logicalScreenSizeProvider?() ?? CGSize(width: 1440, height: 900)
-        if let allowed = WindowScannerAndPrivacy.matchingAllowedRects(
-            privacyApp: privacyApp,
-            privacyWindowId: privacyWindowId,
-            syntheticMode: syntheticMode,
-            logicalScreenSize: logicalSz
-        ), let masked = WindowScannerAndPrivacy.applyPrivacyMask(
-            to: cgImg,
-            logicalScreenSize: logicalSz,
-            allowedLogicalRects: allowed
-        ) {
-            cgImg = masked
-        }
-        return cgImg
+        return ciContext.createCGImage(ci, from: ci.extent)
     }
 
     private func startSyntheticFrames() {

@@ -128,52 +128,6 @@ func (p *PatchDiffAnalyzer) Analyze(img *image.RGBA) (float64, []protocol.DirtyR
 	return float64(dirtyCount) / float64(totalTiles), dirty
 }
 
-// ApplyPrivacyMask redacts every pixel outside allowedLogicalRects with solid dark slate (#0B0D12)
-// so non-target windows, notifications, and desktop items never leave the machine.
-func ApplyPrivacyMask(img *image.RGBA, screenW, screenH int, allowedLogicalRects []protocol.LogicalRect) {
-	if img == nil || screenW <= 0 || screenH <= 0 {
-		return
-	}
-	b := img.Bounds()
-	w, h := b.Dx(), b.Dy()
-	scaleX := float64(w) / float64(screenW)
-	scaleY := float64(h) / float64(screenH)
-
-	var pxRects []image.Rectangle
-	for _, r := range allowedLogicalRects {
-		x0 := int(math.Floor(r.X * scaleX))
-		y0 := int(math.Floor(r.Y * scaleY))
-		x1 := int(math.Ceil((r.X + r.W) * scaleX))
-		y1 := int(math.Ceil((r.Y + r.H) * scaleY))
-		rect := image.Rect(b.Min.X+x0, b.Min.Y+y0, b.Min.X+x1, b.Min.Y+y1).Intersect(b)
-		if !rect.Empty() {
-			pxRects = append(pxRects, rect)
-		}
-	}
-
-	inAllowed := func(x, y int) bool {
-		for _, r := range pxRects {
-			if x >= r.Min.X && x < r.Max.X && y >= r.Min.Y && y < r.Max.Y {
-				return true
-			}
-		}
-		return false
-	}
-
-	for y := b.Min.Y; y < b.Max.Y; y++ {
-		rowOff := (y-img.Rect.Min.Y)*img.Stride - img.Rect.Min.X*4
-		for x := b.Min.X; x < b.Max.X; x++ {
-			if !inAllowed(x, y) {
-				off := rowOff + x*4
-				img.Pix[off] = 11
-				img.Pix[off+1] = 13
-				img.Pix[off+2] = 18
-				img.Pix[off+3] = 255
-			}
-		}
-	}
-}
-
 // DrawCalibrationRulerGrid overlays a [0..1000] normalized coordinate ruler grid (major=100, minor=50)
 // and numeric edge labels onto an RGBA screenshot so any VLM reads exact coordinates reliably.
 func DrawCalibrationRulerGrid(img *image.RGBA, cursorNormX, cursorNormY *float64) {

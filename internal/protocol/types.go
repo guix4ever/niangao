@@ -183,7 +183,7 @@ func FormatElementsForPrompt(elems []IndexedUIElement) string {
 	return sb.String()
 }
 
-// FormatWindowsForPrompt formats visible windows concisely for agent selection & privacy scoping.
+// FormatWindowsForPrompt formats visible windows concisely for agent selection.
 func FormatWindowsForPrompt(wins []WindowInfo) string {
 	if len(wins) == 0 {
 		return "(no visible windows returned)"
@@ -306,9 +306,7 @@ type DriverConfigSpec struct {
 	DryRun                  *bool    `json:"dry_run,omitempty"`
 	ShowLauncher            *bool    `json:"show_launcher,omitempty"`
 	DrawGrid                *bool    `json:"draw_grid,omitempty"`
-	PrivacyApp              *string  `json:"privacy_app,omitempty"`       // Black out all pixels outside matching app's windows
-	PrivacyWindowID         *uint32  `json:"privacy_window_id,omitempty"` // Black out all pixels outside specific window_id (0 clears)
-	ClearPrivacy            *bool    `json:"clear_privacy,omitempty"`
+	TargetApp               *string  `json:"target_app,omitempty"`
 	ForceSecureInputForTest *bool    `json:"force_secure_input_for_test,omitempty"`
 }
 
@@ -336,13 +334,12 @@ type DriverCommand struct {
 }
 
 type DriverEvent struct {
-	Type         string            `json:"type"` // "hello" | "frame" | "audio_chunk" | "preempted" | "user_goal" | "confirm_reply" | "action_result" | "pong" | "error"
-	ReqID        string            `json:"req_id,omitempty"`
-	TimestampMs  int64             `json:"timestamp_ms"`
-	Platform     string            `json:"platform,omitempty"`    // "darwin" | "windows"
-	OCRBackend   string            `json:"ocr_backend,omitempty"` // "apple_vision" | "windows_media_ocr"
-	PrivacyScope string            `json:"privacy_scope,omitempty"`
-	ScreenW      int               `json:"screen_width,omitempty"`
+	Type        string            `json:"type"` // "hello" | "frame" | "audio_chunk" | "preempted" | "user_goal" | "confirm_reply" | "action_result" | "pong" | "error"
+	ReqID       string            `json:"req_id,omitempty"`
+	TimestampMs int64             `json:"timestamp_ms"`
+	Platform    string            `json:"platform,omitempty"`    // "darwin" | "windows"
+	OCRBackend  string            `json:"ocr_backend,omitempty"` // "apple_vision" | "windows_media_ocr"
+	ScreenW     int               `json:"screen_width,omitempty"`
 	ScreenH      int               `json:"screen_height,omitempty"`
 	ScaleFactor  float64           `json:"scale_factor,omitempty"`
 	Permissions  *PermissionStatus `json:"permissions,omitempty"`

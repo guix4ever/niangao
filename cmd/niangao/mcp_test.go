@@ -89,7 +89,7 @@ func TestMCPStdioServer_Observe_Batch_ROI_Safety(t *testing.T) {
 	}
 }
 
-func TestMCPUniversal_PrivacyMask_StreamableHTTP_Doctor_Stop(t *testing.T) {
+func TestMCPUniversal_WindowsList_StreamableHTTP_Doctor_Stop(t *testing.T) {
 	driverRel := filepath.Join("..", "..", "bin", "niangao-driver")
 	driverAbs, err := filepath.Abs(driverRel)
 	if err != nil {
@@ -112,7 +112,6 @@ func TestMCPUniversal_PrivacyMask_StreamableHTTP_Doctor_Stop(t *testing.T) {
 	ts := httptest.NewServer(srv.httpHandler("secret-token-123"))
 	defer ts.Close()
 
-	// 1. Unauthorized HTTP request without Bearer token must return 401
 	unauthResp, err := http.Post(ts.URL+"/mcp", "application/json", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ping"}`))
 	if err != nil {
 		t.Fatalf("post: %v", err)
@@ -136,31 +135,27 @@ func TestMCPUniversal_PrivacyMask_StreamableHTTP_Doctor_Stop(t *testing.T) {
 		return buf.String()
 	}
 
-	// 2. Negotiate MCP 2025-03-26 & verify self-describing instructions
 	initOut := postRPC(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}`)
 	if !strings.Contains(initOut, `"protocolVersion":"2025-03-26"`) || !strings.Contains(initOut, `"instructions"`) {
 		t.Fatalf("unexpected initialize response: %s", initOut)
 	}
 
-	// 3. List windows & activate Single-App Privacy Mask ("WeChat")
-	winOut := postRPC(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"niangao_list_windows","arguments":{"privacy_app":"WeChat"}}}`)
-	if !strings.Contains(winOut, `PrivacyMask: app:WeChat`) || !strings.Contains(winOut, `app=\"WeChat\"`) {
-		t.Fatalf("expected WeChat window & privacy mask active, got: %s", winOut)
+	winOut := postRPC(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"niangao_list_windows","arguments":{}}}`)
+	if !strings.Contains(winOut, `app=\"WeChat\"`) {
+		t.Fatalf("expected WeChat window in list_windows, got: %s", winOut)
 	}
 
-	// 4. Doctor check must report active privacy scope & native OCR backend
 	docOut := postRPC(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"niangao_doctor","arguments":{}}}`)
-	if !strings.Contains(docOut, `app:WeChat`) || !strings.Contains(docOut, `apple_vision`) {
+	if !strings.Contains(docOut, `apple_vision`) {
 		t.Fatalf("unexpected niangao_doctor output: %s", docOut)
 	}
 
-	// 5. Observe under privacy mask + act in raw screenshot pixel coordinate space + emergency stop via JSON-RPC batch
 	batchOut := postRPC(`[
 		{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"niangao_observe","arguments":{"include_screenshot":true}}},
 		{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"niangao_act","arguments":{"kind":"click","x":640,"y":400,"coord_space":"pixel","target_label":"CenterBtn"}}},
 		{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"niangao_stop","arguments":{}}}
 	]`)
-	if !strings.Contains(batchOut, `privacy=app:WeChat`) || !strings.Contains(batchOut, `emergency stop executed`) {
+	if !strings.Contains(batchOut, `"image/jpeg"`) || !strings.Contains(batchOut, `emergency stop executed`) {
 		t.Fatalf("unexpected HTTP batch response: %s", batchOut)
 	}
 }

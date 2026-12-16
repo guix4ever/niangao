@@ -33,15 +33,13 @@ type Server struct {
 	closed    atomic.Bool
 	stopCh    chan struct{}
 
-	cfgMu           sync.RWMutex
-	fps             int
-	diffThreshold   float64
-	jpegQuality     int
-	maxDimension    int
-	heartbeat       time.Duration
-	drawGrid        bool
-	privacyApp      string
-	privacyWindowID uint32
+	cfgMu         sync.RWMutex
+	fps           int
+	diffThreshold float64
+	jpegQuality   int
+	maxDimension  int
+	heartbeat     time.Duration
+	drawGrid      bool
 
 	frameMu   sync.Mutex
 	latestRaw *image.RGBA
@@ -123,28 +121,15 @@ func (s *Server) sendEvent(ev protocol.DriverEvent) {
 	s.writeMu.Unlock()
 }
 
-func (s *Server) privacyScopeLabel() string {
-	s.cfgMu.RLock()
-	defer s.cfgMu.RUnlock()
-	if s.privacyWindowID > 0 {
-		return fmt.Sprintf("window:%d", s.privacyWindowID)
-	}
-	if s.privacyApp != "" {
-		return "app:" + s.privacyApp
-	}
-	return "none"
-}
-
 func (s *Server) run() {
 	geom := queryDisplayGeometry(s.opts.SyntheticFrames)
 	s.sendEvent(protocol.DriverEvent{
-		Type:         "hello",
-		Platform:     "windows",
-		OCRBackend:   "windows_media_ocr",
-		PrivacyScope: s.privacyScopeLabel(),
-		ScreenW:      geom.primaryW,
-		ScreenH:      geom.primaryH,
-		ScaleFactor:  geom.scale,
+		Type:        "hello",
+		Platform:    "windows",
+		OCRBackend:  "windows_media_ocr",
+		ScreenW:     geom.primaryW,
+		ScreenH:     geom.primaryH,
+		ScaleFactor: geom.scale,
 		Permissions: &protocol.PermissionStatus{
 			ScreenRecording: true,
 			Accessibility:   true,
@@ -206,18 +191,12 @@ func (s *Server) captureLoop() {
 
 		geom := queryDisplayGeometry(s.opts.SyntheticFrames)
 		s.cfgMu.RLock()
-		pApp := s.privacyApp
-		pWin := s.privacyWindowID
 		diffThresh := s.diffThreshold
 		hb := s.heartbeat
 		maxDim := s.maxDimension
 		qual := s.jpegQuality
 		drawGrid := s.drawGrid
 		s.cfgMu.RUnlock()
-
-		if allowed, active := matchingAllowedWindowRects(pApp, pWin, s.opts.SyntheticFrames); active {
-			imggrid.ApplyPrivacyMask(img, geom.primaryW, geom.primaryH, allowed)
-		}
 
 		s.frameMu.Lock()
 		s.latestRaw = img
@@ -278,14 +257,6 @@ func (s *Server) snapshotLatestImage(geom displayGeometry) *image.RGBA {
 		return cloneRGBA(raw)
 	}
 	img, _ := capturePrimaryScreenRGBA(s.opts.SyntheticFrames, 1)
-	s.cfgMu.RLock()
-	pApp, pWin := s.privacyApp, s.privacyWindowID
-	s.cfgMu.RUnlock()
-	if img != nil {
-		if allowed, active := matchingAllowedWindowRects(pApp, pWin, s.opts.SyntheticFrames); active {
-			imggrid.ApplyPrivacyMask(img, geom.primaryW, geom.primaryH, allowed)
-		}
-	}
 	return img
 }
 
@@ -325,18 +296,8 @@ func (s *Server) handleCommand(cmd protocol.DriverCommand) {
 			if cfg.DrawGrid != nil {
 				s.drawGrid = *cfg.DrawGrid
 			}
-			if cfg.ClearPrivacy != nil && *cfg.ClearPrivacy {
-				s.privacyApp = ""
-				s.privacyWindowID = 0
-				s.elements.setTargetAppFilter("")
-			} else {
-				if cfg.PrivacyApp != nil {
-					s.privacyApp = strings.TrimSpace(*cfg.PrivacyApp)
-					s.elements.setTargetAppFilter(s.privacyApp)
-				}
-				if cfg.PrivacyWindowID != nil {
-					s.privacyWindowID = *cfg.PrivacyWindowID
-				}
+			if cfg.TargetApp != nil {
+				s.elements.setTargetAppFilter(*cfg.TargetApp)
 			}
 			s.cfgMu.Unlock()
 
@@ -345,9 +306,7 @@ func (s *Server) handleCommand(cmd protocol.DriverCommand) {
 			s.seq = 0
 			s.frameMu.Unlock()
 		}
-		s.ack(cmd.ReqID, true, "", 0, func(ev *protocol.DriverEvent) {
-			ev.PrivacyScope = s.privacyScopeLabel()
-		})
+		s.ack(cmd.ReqID, true, "", 0, nil)
 
 	case "list_windows":
 		t0 := time.Now()
@@ -355,7 +314,6 @@ func (s *Server) handleCommand(cmd protocol.DriverCommand) {
 		ms := float64(time.Since(t0).Microseconds()) / 1000.0
 		s.ack(cmd.ReqID, true, "", ms, func(ev *protocol.DriverEvent) {
 			ev.Windows = wins
-			ev.PrivacyScope = s.privacyScopeLabel()
 		})
 
 	case "list_elements":

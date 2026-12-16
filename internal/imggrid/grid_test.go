@@ -9,7 +9,7 @@ import (
 	"github.com/guix4ever/niangao/internal/protocol"
 )
 
-func TestPrivacyMaskAndRulerGridAndPatchDiff(t *testing.T) {
+func TestRulerGridAndPatchDiff(t *testing.T) {
 	img := image.NewRGBA(image.Rect(0, 0, 400, 300))
 	for y := 0; y < 300; y++ {
 		for x := 0; x < 400; x++ {
@@ -27,23 +27,15 @@ func TestPrivacyMaskAndRulerGridAndPatchDiff(t *testing.T) {
 		t.Fatalf("expected identical frame ratio 0.0, got %.3f", r2)
 	}
 
-	// Apply privacy mask isolating a single window rect (logical 100..200, 50..150 on a 400x300 screen)
-	ApplyPrivacyMask(img, 400, 300, []protocol.LogicalRect{
-		{X: 100, Y: 50, W: 100, H: 100},
-	})
-
-	outside := img.RGBAAt(10, 10)
-	if outside.R != 11 || outside.G != 13 || outside.B != 18 {
-		t.Fatalf("expected outside pixel redacted to #0B0D12, got %+v", outside)
+	// Mutate a region and verify patch diff detects it
+	for y := 40; y < 140; y++ {
+		for x := 50; x < 180; x++ {
+			img.SetRGBA(x, y, color.RGBA{R: 20, G: 30, B: 40, A: 255})
+		}
 	}
-	inside := img.RGBAAt(150, 100)
-	if inside.R != 220 || inside.G != 210 || inside.B != 200 {
-		t.Fatalf("expected inside target window pixel preserved, got %+v", inside)
-	}
-
 	r3, _ := diff.Analyze(img)
-	if r3 <= 0.5 {
-		t.Fatalf("expected privacy mask change detected by patch diff, got %.3f", r3)
+	if r3 <= 0.05 {
+		t.Fatalf("expected region mutation detected by patch diff, got %.3f", r3)
 	}
 
 	cx, cy := 500.0, 500.0
@@ -62,7 +54,6 @@ func TestMultiCoordSpaceResolution(t *testing.T) {
 		Y:          &py,
 		CoordSpace: "pixel",
 	}
-	// Screen is 1440x900 logical points, captured screenshot is 1366x732 px -> center (683,366) must map to (720,450)!
 	res := actPixel.ResolveLogicalCoordsWithFrame(1440, 900, 1366, 732)
 	if res.CoordSpace != "logical" || res.X == nil || res.Y == nil {
 		t.Fatalf("expected logical coords, got %+v", res)
